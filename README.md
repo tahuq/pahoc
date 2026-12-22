@@ -1,96 +1,105 @@
-# pahoc
+# tucow
 
-Lint-style missing stats checks for locale identifiers, implemented in Python with zero dependencies.
+Small TypeScript command for tag audit across version strings, written so the output can be committed and diffed.
 
-Missing stats checks for locale identifiers (python, single file, no dependencies)
+tucow - tag audit for version strings, in TypeScript
 
 
 ## Documentation
 
 - [Usage guide](./USAGE.md): commands, flags and exit codes
 - [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about missing stats
+- [FAQ](./FAQ.md): common questions about tag audit
 - [Changelog](./CHANGELOG.md): what changed in each release
 - [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/pahoc/releases) and [wiki](https://github.com/tahuq/pahoc/wiki)
+- [Releases](https://github.com/gomyx/tucow/releases) and [wiki](https://github.com/gomyx/tucow/wiki)
 
-## The problem
-
-What goes wrong in practice: fallback chains decide what a user sees when a translation is missing; and separately, script subtags like zh-Hant matter more than region for Chinese.
-
-## Quick start
+## Running it
 
 ```sh
-python -m pahoc sample.locale
+npx tucow sample.semver
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--apply", "sample.locale"])
-raise SystemExit(code)
+process.exitCode = run(["--format ndjson", "sample.semver"]);
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 4 unreadable input.
 
-## Checks
+## Motivation
 
-- BCP 47 tags use hyphens while POSIX locales use underscores.
-- Sorting order depends on locale, not on code point order.
-- Number formatting swaps comma and period between locales.
-- Plural rules vary: some languages have six plural forms.
+The short version: numeric pre-release identifiers compare numerically, others lexically. Also, leading zeros in numeric fields are invalid.
 
-## Setup
+## Getting it
 
 ```sh
-pip install git+https://github.com/tahuq/pahoc
+npm install github:gomyx/tucow
 ```
 
-Zero dependencies; requires Python 3.10 or newer.
+Single file, standard library only. Works on Node 20 or newer.
 
-## Command-line options
+## What it catches
+
+- Build metadata after + is ignored for precedence.
+- Pre-release versions sort before the release with the same core version.
+- Caret ranges treat 0.x versions differently from 1.x and above.
+
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--json` | emit a JSON array of findings |
-| `--from-stdin` | take input on standard input |
-| `--apply` | write fixes to a new file |
-| `--no-output` | only the exit status matters |
-| `--first N` | check only the first N locales |
+| `-` | read from stdin |
+| `--limit N` | inspect at most N versions |
+| `--format ndjson` | one JSON object per finding |
+| `--silent` | suppress output; rely on the exit code |
+| `--fail-fast` | stop at the first finding |
 
-## Not supported
+## Known gaps
 
-Pathological inputs may be slow; correctness wins.
+Malformed versions are flagged, not repaired.
 
-## Reporting issues
+## Questions
 
-Please paste the exact input; most bugs are edge cases.
+**Will it modify my version strings?**
+No. `--write` creates a separate file and leaves the original alone.
 
-## Reference
+**Does it work in pipelines?**
+That is the main use. Check the exit code, or parse the ndjson.
 
-Fallback chains decide what a user sees when a translation is missing. Script subtags like zh-Hant matter more than region for Chinese. BCP 47 tags use hyphens while POSIX locales use underscores. Sorting order depends on locale, not on code point order. Number formatting swaps comma and period between locales. Plural rules vary: some languages have six plural forms.
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
-## Example run
+
+## Helping out
+
+Patches with a fixture are easy to merge.
+
+## Notes on version strings
+
+Numeric pre-release identifiers compare numerically, others lexically. Leading zeros in numeric fields are invalid. Build metadata after + is ignored for precedence. Pre-release versions sort before the release with the same core version. Caret ranges treat 0.x versions differently from 1.x and above. A leading v is common in tags but not part of the semver grammar.
+
+## Sample output
 
 ```
-[WARN] pahoc locale=1 fallback chains decide what a user sees when a translation i
-[WARN] pahoc locale=2 script subtags like zh-Hant matter more than region for Chin
-[FIXABLE] pahoc locale=3 BCP 47 tags use hyphens while POSIX locales use underscores
-[FIXABLE] pahoc locale=4 sorting order depends on locale, not on code point order
-[FIXABLE] pahoc locale=5 number formatting swaps comma and period between locales
-[OK] pahoc locale=6 plural rules vary: some languages have six plural forms
+tucow [pass] version #1: numeric pre-release identifiers compare numerically, others 
+tucow [note] version #2: leading zeros in numeric fields are invalid
+tucow [note] version #3: build metadata after + is ignored for precedence
+tucow [pass] version #4: pre-release versions sort before the release with the same c
+tucow [note] version #5: caret ranges treat 0.x versions differently from 1.x and abo
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Fails closed; options open it up. Results on stdout, errors on stderr. Unclear input is flagged rather than interpreted.
+Output is ordered and reproducible. Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr.
 
-## Releases
+## History
 
-- 0.1.0 published as a GitHub release.
+- v0.1.0: initial tagged release.
